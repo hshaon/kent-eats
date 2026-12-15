@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+
+<form method="get">
+  <label>Restaurant for the moving average
+    <select name="rid">
+      {% for r in restaurants %}<option value="{{ r.id }}" {% if r.id == rid %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>"Trending" window (days)
+    <input type="number" name="days" min="1" value="{{ days }}" style="width:5rem">
+  </label>
+  <button>Update</button>
+</form>
+
+<h2>PostgreSQL: window functions</h2>
+{% for rep in sql_reports %}{% include "_report.html" %}{% endfor %}
+
+<h2>MongoDB: aggregation pipelines</h2>
+{% for rep in mongo_reports %}{% include "_report.html" %}{% endfor %}
+{% endblock %}

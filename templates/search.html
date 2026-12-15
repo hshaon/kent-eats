@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Find food near you</h1>
+
+<form method="get">
+  <label>I am at
+    <select name="landmark">
+      {% for key, lm in landmarks.items() %}
+        <option value="{{ key }}" {% if args.get('landmark', 'library') == key %}selected{% endif %}>{{ lm[0] }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Within (meters)
+    <input type="number" name="distance" min="100" step="100" value="{{ args.get('distance', 1000) }}">
+  </label>
+  <label>Cuisine
+    <select name="cuisine">
+      <option value="">any</option>
+      {% for c in cuisines %}<option {% if args.get('cuisine') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Neighborhood
+    <select name="neighborhood">
+      <option value="">any</option>
+      {% for n in neighborhoods %}
+        <option value="{{ n.id }}" {% if args.get('neighborhood') == n.id %}selected{% endif %}>{{ n.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Day
+    <select name="weekday">
+      <option value="">today</option>
+      {% for d in weekdays %}<option value="{{ loop.index0 }}" {% if args.get('weekday') == loop.index0|string %}selected{% endif %}>{{ d }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Time
+    <input type="time" name="at_time" value="{{ args.get('at_time', '') }}">
+  </label>
+  <label class="inline"><input type="checkbox" name="open_now" value="1" {% if args.get('open_now') %}checked{% endif %}> open only</label>
+  <button>Search</button>
+</form>
+
+<p class="muted">
+  {{ result.results|length }} places within {{ args.get('distance', 1000) }} m of {{ result.landmark }},
+  checked for {{ weekdays[result.weekday] }} at {{ result.at_time|hhmm }}.
+</p>
+
+<table>
+  <tr><th>Restaurant</th><th>Cuisine</th><th>Price</th><th>Distance</th><th>Rating</th><th>Reviews</th><th>Status</th><th>FLEX</th></tr>
+  {% for r in result.results %}
+  <tr>
+    <td><a href="{{ url_for('restaurant', rid=r.id) }}">{{ r.name }}</a></td>
+    <td>{{ r.cuisine }}</td>
+    <td>{{ '$' * r.price_level }}</td>
+    <td>{{ r.distance_m }} m</td>
+    <td>{{ r.avg_rating|stars }}</td>
+    <td>{{ r.review_count or 0 }}</td>
+    <td>{% if r.is_open %}<span class="open">open</span>{% else %}<span class="closed">closed</span>{% endif %}</td>
+    <td>{{ 'yes' if r.accepts_flex else '' }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8">Nothing matches. Try a larger distance.</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Who delivers to {{ result.landmark }}?</h2>
+<p class="muted">MongoDB <code>$geoIntersects</code>: which delivery-zone polygons contain this point.</p>
+<table>
+  <tr><th>Restaurant</th><th>Cuisine</th></tr>
+  {% for d in delivers %}
+    <tr><td><a href="{{ url_for('restaurant', rid=d.id) }}">{{ d.name }}</a></td><td>{{ d.cuisine }}</td></tr>
+  {% else %}
+    <tr><td colspan="2">No one delivers here.</td></tr>
+  {% endfor %}
+</table>
+
+<details>
+  <summary>How this page queried the databases</summary>
+  <h3>1. MongoDB: nearby places (sorted by distance)</h3>
+  <pre>db.locations.aggregate({{ result.explain.mongo_pipeline }})</pre>
+  <h3>2. PostgreSQL: cuisine, rating and open/closed for those ids</h3>
+  <pre>{{ result.explain.sql }}</pre>
+  <pre>params = {{ result.explain.sql_params }}</pre>
+</details>
+{% endblock %}

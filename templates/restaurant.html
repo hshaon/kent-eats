@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }}{% endblock %}
+{% block content %}
+<h1>{{ r.name }}</h1>
+<p>
+  {{ r.cuisine }} · {{ '$' * r.price_level }}
+  · {% if r.is_open %}<span class="open">open now</span>{% else %}<span class="closed">closed now</span>{% endif %}
+  {% if r.accepts_flex %}· accepts FLEX{% endif %}
+  {% if r.delivers %}· delivers{% endif %}
+  <br><span class="muted">{{ r.address or '' }} ({{ r.lat }}, {{ r.lon }})</span>
+</p>
+<p><strong>{{ r.avg_rating|stars }}</strong> average from <strong>{{ r.review_count }}</strong> reviews
+  <span class="muted">(read from restaurant_stats, not counted on the fly)</span></p>
+
+<div class="grid">
+  <section>
+    <h2>Hours</h2>
+    <table>
+      {% for h in r.hours %}
+        <tr><td>{{ h.day }}</td>
+            <td>{% if h.opens %}{{ h.opens|hhmm }} – {{ h.closes|hhmm }}{% if h.closes < h.opens %} <span class="muted">(next day)</span>{% endif %}{% else %}<span class="closed">closed</span>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section>
+    <h2>Menu <span class="muted">(MongoDB document)</span></h2>
+    {% for section in r.menu.sections %}
+      <h3>{{ section.name }}</h3>
+      <table>
+        {% for item in section['items'] %}
+          <tr>
+            <td>{{ item.name }}
+              {% for key, value in item.items() if key not in ('name', 'price') %}
+                <br><span class="muted">{{ key }}: {{ value|join(', ') if value is iterable and value is not string and value is not mapping else value }}</span>
+              {% endfor %}
+            </td>
+            <td>${{ '%.2f'|format(item.price) }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p class="muted">No menu yet.</p>
+    {% endfor %}
+  </section>
+</div>
+
+<h2>{% if my_review %}Your review{% else %}Write a review{% endif %}</h2>
+{% if current_user %}
+<form method="post" action="{{ url_for('save_review', rid=r.id) }}" class="stack">
+  <input type="hidden" name="mode" value="{{ 'edit' if my_review else 'add' }}">
+  <label>Rating (1–5; the database CHECK rejects anything else, so try 6)
+    <input type="number" name="rating" value="{{ my_review.rating if my_review else 5 }}">
+  </label>
+  <label>Review
+    <textarea name="body" rows="3">{{ my_review.body if my_review else '' }}</textarea>
+  </label>
+  {% if not my_review %}
+    <label class="inline"><input type="checkbox" name="simulate_failure" value="1">
+      simulate a crash between the INSERT and the stats UPDATE (shows the rollback)</label>
+  {% endif %}
+  <div><button>{{ 'Update review' if my_review else 'Post review' }}</button></div>
+</form>
+{% if my_review %}
+  <form method="post" action="{{ url_for('remove_review', rid=r.id) }}">
+    <button class="danger">Delete my review</button>
+  </form>
+{% endif %}
+{% endif %}
+
+<h2>Reviews ({{ reviews.total }})</h2>
+<table>
+  <tr><th>When</th><th>User</th><th>Rating</th><th>Review</th></tr>
+  {% for rv in reviews.rows %}
+    <tr>
+      <td>{{ rv.created_at.strftime('%Y-%m-%d') }}{% if rv.updated_at %} <span class="muted">(edited)</span>{% endif %}</td>
+      <td>{{ rv.user }}</td>
+      <td>{{ rv.rating }}</td>
+      <td>{{ rv.body }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4">No reviews yet.</td></tr>
+  {% endfor %}
+</table>
+<p>
+  Page {{ reviews.page }} of {{ reviews.pages }}
+  {% if reviews.page > 1 %}<a href="?page={{ reviews.page - 1 }}">← newer</a>{% endif %}
+  {% if reviews.page < reviews.pages %}<a href="?page={{ reviews.page + 1 }}">older →</a>{% endif %}
+  <span class="muted">(uses index idx_reviews_restaurant_created)</span>
+</p>
+{% endblock %}

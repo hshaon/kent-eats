@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+
+{% if not allowed %}
+  <p>Students can't manage restaurants. Use the "Logged in as" menu to switch to an owner or admin.</p>
+{% else %}
+
+{% if edit %}
+  <p><a href="{{ url_for('admin') }}">← all restaurants</a></p>
+  <h2>Edit: <a href="{{ url_for('restaurant', rid=edit.id) }}">{{ edit.name }}</a></h2>
+
+  <h3>Details <span class="muted">(PostgreSQL row + MongoDB location)</span></h3>
+  <form method="post" action="{{ url_for('admin_update', rid=edit.id) }}">
+    {% set r = edit %}{% include "_restaurant_fields.html" %}
+    <button>Save details</button>
+  </form>
+
+  <h3>Opening hours <span class="muted">(replaced in one transaction; close before open = open past midnight)</span></h3>
+  <form method="post" action="{{ url_for('admin_hours', rid=edit.id) }}" class="stack">
+    <table>
+      <tr><th>Day</th><th>Open?</th><th>Opens</th><th>Closes</th></tr>
+      {% for h in edit.hours %}
+      <tr>
+        <td>{{ h.day }}</td>
+        <td><input type="checkbox" name="open_{{ h.weekday }}" value="1" {% if h.opens %}checked{% endif %}></td>
+        <td><input type="time" name="opens_{{ h.weekday }}" value="{{ h.opens|hhmm if h.opens else '11:00' }}"></td>
+        <td><input type="time" name="closes_{{ h.weekday }}" value="{{ h.closes|hhmm if h.closes else '21:00' }}"></td>
+      </tr>
+      {% endfor %}
+    </table>
+    <div><button>Save hours</button></div>
+  </form>
+
+  <h3>Menu <span class="muted">(MongoDB document, checked by a $jsonSchema validator: try a negative price)</span></h3>
+  <form method="post" action="{{ url_for('admin_menu', rid=edit.id) }}" class="stack">
+    <textarea name="menu" rows="16">{{ edit.menu_json }}</textarea>
+    <div><button>Save menu</button></div>
+  </form>
+
+  <h3>Delete</h3>
+  <p class="muted">Blocked if the restaurant has reviews (reviews → restaurants is ON DELETE RESTRICT).
+     Otherwise its hours and stats rows are removed by ON DELETE CASCADE.</p>
+  <form method="post" action="{{ url_for('admin_delete', rid=edit.id) }}"
+        onsubmit="return confirm('Delete {{ edit.name }}?')">
+    <button class="danger">Delete restaurant ({{ edit.review_count }} reviews)</button>
+  </form>
+
+{% else %}
+  <h2>{% if current_user.role == 'admin' %}All restaurants{% else %}Your restaurants{% endif %}</h2>
+  <table>
+    <tr><th>Name</th><th>Cuisine</th><th>Price</th><th>Owner</th><th>Reviews</th><th>Avg</th><th></th></tr>
+    {% for r in restaurants %}
+      <tr>
+        <td><a href="{{ url_for('restaurant', rid=r.id) }}">{{ r.name }}</a></td>
+        <td>{{ r.cuisine }}</td><td>{{ '$' * r.price_level }}</td>
+        <td>{{ r.owner_name or '-' }}</td><td>{{ r.review_count }}</td><td>{{ r.avg_rating|stars }}</td>
+        <td><a href="{{ url_for('admin', edit=r.id) }}">edit</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7">No restaurants yet.</td></tr>
+    {% endfor %}
+  </table>
+
+  <h2>Add a restaurant</h2>
+  <form method="post" action="{{ url_for('admin_create') }}">
+    {% set r = none %}{% include "_restaurant_fields.html" %}
+    <button>Create</button>
+  </form>
+  <p class="muted">Tip: price level 7, a duplicate name, or a student as owner are rejected by the database itself
+     (CHECK, UNIQUE, and a trigger).</p>
+{% endif %}
+{% endif %}
+{% endblock %}

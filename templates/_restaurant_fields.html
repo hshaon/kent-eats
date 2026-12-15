@@ -1,0 +1,23 @@
+{# Shared fields for create/edit restaurant forms. `r` is a restaurant dict or none. #}
+<label>Name <input name="name" value="{{ r.name if r else '' }}"></label>
+<label>Cuisine <input name="cuisine" value="{{ r.cuisine if r else '' }}" size="12"></label>
+<label>Price level (1–4) <input type="number" name="price_level" value="{{ r.price_level if r else 2 }}" style="width:5rem"></label>
+<label>Address <input name="address" value="{{ r.address if r and r.address else '' }}"></label>
+<label>Longitude <input name="lon" value="{{ r.lon if r else landmarks['downtown'][1] }}" size="10"></label>
+<label>Latitude <input name="lat" value="{{ r.lat if r else landmarks['downtown'][2] }}" size="10"></label>
+{% if current_user.role == 'admin' %}
+<label>Owner
+  <select name="owner_id">
+    <option value="">(none)</option>
+    {% for o in owners %}
+      <option value="{{ o.id }}" {% if r and r.owner_id == o.id %}selected{% endif %}>{{ o.name }} ({{ o.role }})</option>
+    {% endfor %}
+    {% for u in login_choices if u.role == 'student' %}
+      {% if loop.first %}<option disabled>-- students (the trigger rejects these) --</option>{% endif %}
+      <option value="{{ u.id }}">{{ u.name }} (student)</option>
+    {% endfor %}
+  </select>
+</label>
+{% endif %}
+<label class="inline"><input type="checkbox" name="accepts_flex" value="1" {% if r and r.accepts_flex %}checked{% endif %}> FLEX</label>
+<label class="inline"><input type="checkbox" name="delivers" value="1" {% if r and r.delivers %}checked{% endif %}> delivers</label>

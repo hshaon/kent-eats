@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Kent Eats{% endblock %} · Kent Eats</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <nav>
+      <strong>Kent Eats</strong>
+      <a href="{{ url_for('search') }}">Search</a>
+      <a href="{{ url_for('admin') }}">Admin</a>
+      <a href="{{ url_for('reports_page') }}">Reports</a>
+      <form class="login" method="post" action="{{ url_for('login_as') }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <label>Logged in as
+          <select name="user_id" onchange="this.form.submit()">
+            {% for u in login_choices %}
+              <option value="{{ u.id }}" {% if current_user and u.id == current_user.id %}selected{% endif %}>
+                {{ u.name }} ({{ u.role }})
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <noscript><button>Switch</button></noscript>
+      </form>
+    </nav>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <p class="flash {{ category }}">{{ message }}</p>
+    {% endfor %}
+  {% endwith %}
+
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

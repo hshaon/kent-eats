@@ -1,0 +1,15 @@
+<h3>{{ rep.title }}</h3>
+<p class="muted">{{ rep.description }}</p>
+<table>
+  <tr>{% for c in rep.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for row in rep.rows %}
+    <tr>{% for v in row %}<td>{{ v if v is not none else '' }}</td>{% endfor %}</tr>
+  {% else %}
+    <tr><td colspan="{{ rep.columns|length }}">No rows.</td></tr>
+  {% endfor %}
+</table>
+<details>
+  <summary>{{ rep.kind }} query{% if rep.plan %} and execution plan{% endif %}</summary>
+  <pre>{{ rep.query }}</pre>
+  {% if rep.plan %}<pre>{{ rep.plan }}</pre>{% endif %}
+</details>
